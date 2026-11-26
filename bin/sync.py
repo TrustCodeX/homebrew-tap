@@ -31,6 +31,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -61,12 +62,37 @@ def ruby(s):
     return '"' + "".join(ch if ch >= " " else " " for ch in s) + '"'
 
 
-def describe(entry):
-    """The desc Homebrew shows: one line, no trailing period, at most 80
-    characters, the app's tagline or, without one, its name."""
-    d = " ".join((entry.get("desc") or entry.get("title") or entry["name"]).split())
-    d = d.rstrip(".")
-    return d if len(d) <= 80 else d[:80].rsplit(" ", 1)[0].rstrip(",;:")
+# What `brew style` asks of a desc (Library/Homebrew/rubocops/shared/desc_helper.rb).
+PLATFORM = re.compile(r"\b(macOS|Mac(?: ?OS(?: ?X)?)?|OS ?X)(?! virtual machines?)\b", re.I)
+SYSTEMS = r"(?:macOS|Mac(?: ?OS(?: ?X)?)?|OS ?X|Windows|Linux)"
+SYSTEMS_CLAUSE = re.compile(r"[\s,]+(?:for|para)\s+" + SYSTEMS + r"(?:\s*(?:,|and|e|&|/)\s*" + SYSTEMS + r")*$", re.I)
+FORMULA_DESC = "Command-line tool published in the Cápsula store"
+
+
+def describe(entry, kind):
+    """The app's tagline as the desc `brew style` accepts, or None when it
+    cannot be one: one line of at most 80 characters, no leading article,
+    symbol or trailing full stop, not starting with the name, and, in a cask,
+    not naming the platform ("for Mac, Windows and Linux" at the end goes)."""
+    d = "".join(c for c in entry.get("desc") or "" if unicodedata.category(c) != "So")
+    d = " ".join(d.split())
+    d = re.sub(r"([cC])ommand ?line", r"\1ommand-line", d)
+    d = re.sub(r"^(?:the|an?)\s+", "", d, flags=re.I)
+    if not d.endswith("etc."):
+        d = d.rstrip(". ")
+    if kind == "cask":
+        d = SYSTEMS_CLAUSE.sub("", d)
+        m = PLATFORM.search(d)
+        if m and m.group(1) != "MAC":
+            return None
+    if len(d) > 80:
+        d = d[:80].rsplit(" ", 1)[0].rstrip(",;: ")
+    if d and d[0].islower() and d.split()[0] not in ("iOS", "iPhone", "macOS"):
+        d = d[0].upper() + d[1:]
+    name = entry["name"].replace("-", "")
+    if re.match(r"[\s\-]?".join(map(re.escape, name)) + r"\b", d, re.I):
+        return None
+    return d or None
 
 
 def class_name(name):
@@ -95,7 +121,7 @@ def formula(entry):
     url = lambda f, pad: f"{pad}url {ruby(f['url'])}\n{pad}sha256 {ruby(f['sha256'])}\n"
     text = HEADER.format(store=STORE)
     text += f"class {class_name(name)} < Formula\n"
-    text += f"  desc {ruby(describe(entry))}\n"
+    text += f"  desc {ruby(describe(entry, 'formula') or FORMULA_DESC)}\n"
     text += f"  homepage {ruby(entry['homepage'])}\n"
     text += f"  version {ruby(entry['version'])}\n"
     for os_name, block in (("macos", "on_macos"), ("linux", "on_linux")):
@@ -135,7 +161,9 @@ def cask(entry, facts):
             text += f"  {block} do\n    sha256 {ruby(f['sha256'])}\n\n    url {ruby(f['url'])}\n  end\n"
         text += "\n"
     text += f"  name {ruby(title)}\n"
-    text += f"  desc {ruby(describe(entry))}\n"
+    desc = describe(entry, "cask")
+    if desc:
+        text += f"  desc {ruby(desc)}\n"
     text += f"  homepage {ruby(entry['homepage'])}\n"
     extra = ""
     if all(f["sparkle"] for f in facts):
