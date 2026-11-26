@@ -1,0 +1,93 @@
+name: sync
+
+# Writes Formula/ and Casks/ from what the store says this tap holds
+# (https://store.trustcode.me/brew/tap.json), installs what changed to check
+# it, and commits. Every hour, and by hand right after a release. Nothing in
+# Formula/ or Casks/ is edited by hand: what is here is what the store
+# published.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # A DMG is mounted to read the app inside it, which only a Mac does.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Write the tap from the store
+        run: python3 bin/sync.py
+
+      - name: Commit what changed
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # A folder the store has nothing for yet does not exist, and git add
+          # refuses a path that matches nothing.
+          mkdir -p Formula Casks .sync
+          git add -A Formula Casks .sync
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The subject names each formula and cask with its new version.
+          names=""
+          for f in $(git diff --cached --name-only -- Formula Casks); do
+            name=$(basename "$f" .rb)
+            if [ -f "$f" ]; then
+              names="$names, $name $(sed -n 's/^  version "\(.*\)"$/\1/p' "$f" | head -1)"
+            else
+              names="$names, $name removed"
+            fi
+          done
+          git commit -q -m "sync: ${names#, }"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # The commit is checked before it is pushed: the tap is cloned from this
+      # checkout, and every formula and cask that changed is installed.
+      - name: Check it with Homebrew
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          brew tap trustcodex/tap "$GITHUB_WORKSPACE"
+          brew trust trustcodex/tap
+          brew style trustcodex/tap
+          for f in $(git diff --name-only HEAD~1 HEAD -- Formula Casks); do
+            [ -f "$f" ] || continue
+            name="trustcodex/tap/$(basename "$f" .rb)"
+            case "$f" in
+              Formula/*) brew install --formula "$name" && brew test "$name" ;;
+              Casks/*) brew install --cask "$name" ;;
+            esac
+          done
+
+      # GitHub turns off the schedule of a public repository after 60 days
+      # without a commit; a quiet store must not leave its tap behind.
+      - name: Keep the schedule alive
+        id: alive
+        run: |
+          if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt $(( 45 * 86400 )) ]; then
+            mkdir -p .sync
+            date -u +%Y-%m-%d > .sync/keepalive
+            git add .sync/keepalive
+            git commit -q -m "chore: keep the hourly sync scheduled"
+            echo "push=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push
+        if: steps.commit.outputs.changed == 'true' || steps.alive.outputs.push == 'true'
+        run: git push
