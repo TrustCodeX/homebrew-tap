@@ -1,15 +1,15 @@
 {
-  "67bc588cfae1002518d3a835c5643178a2782de1ba72d22ab71345a82fdf8885": {
-    "app": "e-work.app",
-    "min_macos": 12,
-    "notarized": true,
-    "sparkle": false
-  },
   "b9398983502129e48775f8611ce738006152b039df0b2867a9d28e3262624d58": {
     "app": "Pendown.app",
     "min_macos": 13,
     "notarized": false,
     "sparkle": false
+  },
+  "f06da4cbed905b7d17202c49299cb8ab8c8a7f63176b57d272711d8e5dd420a6": {
+    "app": "e-work.app",
+    "min_macos": 12,
+    "notarized": true,
+    "sparkle": true
   },
   "fb2f14001384a99103027d9328a5bde7479f5ba2bb57a60c68e7f3247fe0b151": {
     "app": "MultiX.app",
