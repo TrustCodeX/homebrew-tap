@@ -1,8 +1,8 @@
 # TrustCode's Homebrew tap
 
 The public apps of [Cápsula](https://store.trustcode.me), TrustCode's app store, for
-[Homebrew](https://brew.sh): a cask for each desktop app with a DMG, a formula for each
-command-line tool.
+[Homebrew](https://brew.sh): a cask for each desktop app with a DMG or a zipped `.app`, a formula
+for each command-line tool.
 
 ```bash
 brew tap trustcodex/tap
@@ -24,10 +24,10 @@ in System Settings, Privacy & Security, Open Anyway. Its cask says so when it in
 Nothing in `Formula/` or `Casks/` is edited by hand. The store says what this tap holds at
 https://store.trustcode.me/brew/tap.json: its public apps, on the stable channel. Every hour,
 [the sync workflow](.github/workflows/sync.yml) runs [`bin/sync.py`](bin/sync.py) on a macOS runner:
-it writes the formulae and casks from that list, reads what only the DMG itself says (the app's
-name, the oldest macOS it runs on, whether it updates itself through Sparkle, whether Gatekeeper
-accepts it), installs what changed to check it, and commits. `.sync/apps.json` remembers what each
-DMG said, by its SHA-256, so a DMG is read once.
+it writes the formulae and casks from that list, reads what only the app's own file says, mounting
+a DMG or unpacking a zipped `.app` (the app's name, the oldest macOS it runs on, whether it updates
+itself through Sparkle, whether Gatekeeper accepts it), installs what changed to check it, and
+commits. `.sync/apps.json` remembers what each file said, by its SHA-256, so a file is read once.
 
 Every download goes to the store, which hands out the file it published, with the SHA-256 the
 formula or cask names.

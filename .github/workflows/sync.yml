@@ -19,7 +19,8 @@ concurrency:
 
 jobs:
   sync:
-    # A DMG is mounted to read the app inside it, which only a Mac does.
+    # The app in a DMG or a zipped .app is read with hdiutil, ditto and spctl,
+    # which only a Mac has.
     runs-on: macos-latest
     timeout-minutes: 30
     env:
