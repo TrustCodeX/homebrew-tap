@@ -2,18 +2,19 @@
 """Writes this tap from what the store says it holds.
 
 Cápsula, TrustCode's app store, answers GET /brew/tap.json with every public
-app this tap carries: a cask for an app with a DMG, a formula for an app with
-a command for macOS (and Linux, for Homebrew on Linux), each with its version,
-files and SHA-256. This script turns that
+app this tap carries: a cask for an app with a DMG or a zipped .app, a formula
+for an app with a command for macOS (and Linux, for Homebrew on Linux), each
+with its version, files and SHA-256. This script turns that
 into Formula/<name>.rb and Casks/<name>.rb, and removes what the store no
 longer lists. Nothing in Formula/ or Casks/ is edited by hand.
 
-What only a Mac can read comes from the DMG itself: the script downloads a DMG
-it has not seen, checks its SHA-256, mounts it read-only and reads the app at
-its root: the bundle's name (the cask's `app`), LSMinimumSystemVersion
-(`depends_on macos:`), Sparkle (`auto_updates true`) and Gatekeeper's verdict
-(a caveat when it refuses). What it read is kept in .sync/apps.json by the
-DMG's SHA-256, so a DMG is read once.
+What only a Mac can read comes from the cask's file itself: the script
+downloads a file it has not seen, checks its SHA-256, mounts a DMG read-only
+or unpacks a zipped .app, and reads the app at its root: the bundle's name
+(the cask's `app`), LSMinimumSystemVersion (`depends_on macos:`), Sparkle
+(`auto_updates true`) and Gatekeeper's verdict (a caveat when it refuses).
+What it read is kept in .sync/apps.json by the file's SHA-256, so a file is
+read once.
 
     python3 bin/sync.py            # against https://store.trustcode.me
     CAPSULA_STORE=http://127.0.0.1:8080 python3 bin/sync.py
@@ -42,6 +43,10 @@ HEADER = "# Written by bin/sync.py from {store}/brew/tap.json: do not edit by ha
 
 # macOS majors as Homebrew names them in `depends_on macos:`.
 MACOS = {11: "big_sur", 12: "monterey", 13: "ventura", 14: "sonoma", 15: "sequoia", 26: "tahoe"}
+
+# The kinds of file a cask is made from, as tap.json names them, and the name
+# each is saved under to be read.
+CASK_FILES = {"dmg": "image.dmg", "app": "app.zip"}
 
 # python.org's Python for macOS has no CA bundle of its own until its
 # "Install Certificates" step runs, and every download then fails; macOS keeps
@@ -186,39 +191,63 @@ def cask(entry, facts):
     return text + "end\n"
 
 
-def read_dmg(f):
-    """What the app inside a DMG says, read from the image itself."""
+def download(f, path):
+    """Saves the file f names at path, and refuses bytes the store did not
+    publish."""
+    req = urllib.request.Request(f["url"], headers={"User-Agent": "homebrew-tap-sync"})
+    with urllib.request.urlopen(req, timeout=600, context=TLS) as r, open(path, "wb") as out:
+        h = hashlib.sha256()
+        while chunk := r.read(1 << 20):
+            h.update(chunk)
+            out.write(chunk)
+    if h.hexdigest() != f["sha256"]:
+        raise ValueError(f"{f['url']} has SHA-256 {h.hexdigest()}, the store says {f['sha256']}")
+
+
+def read_bundle(f, root):
+    """What the one app at root says: the name the cask installs it by, the
+    oldest macOS it runs on, whether it updates itself, and Gatekeeper's
+    verdict."""
+    apps = sorted(n for n in os.listdir(root) if n.endswith(".app") and not os.path.islink(os.path.join(root, n)))
+    if len(apps) != 1:
+        raise ValueError(f"{f['url']} holds {len(apps)} apps at its root, not one")
+    app = os.path.join(root, apps[0])
+    with open(os.path.join(app, "Contents", "Info.plist"), "rb") as p:
+        info = plistlib.load(p)
+    min_os = str(info.get("LSMinimumSystemVersion", ""))
+    sparkle = "SUFeedURL" in info or os.path.isdir(os.path.join(app, "Contents", "Frameworks", "Sparkle.framework"))
+    gate = subprocess.run(["spctl", "--assess", "--type", "execute", app], capture_output=True)
+    return {
+        "app": apps[0],
+        "min_macos": int(min_os.split(".")[0]) if min_os.split(".")[0].isdigit() else None,
+        "sparkle": sparkle,
+        "notarized": gate.returncode == 0,
+    }
+
+
+def read_app(f):
+    """What the app in a cask's file says, read from the file itself: a DMG is
+    mounted, a zipped .app unpacked."""
+    kind = f.get("kind")
+    if kind not in CASK_FILES:
+        raise ValueError(f"{f['url']} is a {kind!r} file, and a cask is made from a DMG or a zipped .app")
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "image.dmg")
-        with urllib.request.urlopen(urllib.request.Request(f["url"], headers={"User-Agent": "homebrew-tap-sync"}), timeout=600, context=TLS) as r, open(path, "wb") as out:
-            h = hashlib.sha256()
-            while chunk := r.read(1 << 20):
-                h.update(chunk)
-                out.write(chunk)
-        if h.hexdigest() != f["sha256"]:
-            raise ValueError(f"{f['url']} has SHA-256 {h.hexdigest()}, the store says {f['sha256']}")
-        mnt = os.path.join(tmp, "mnt")
-        os.mkdir(mnt)
-        subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt, path],
+        path = os.path.join(tmp, CASK_FILES[kind])
+        download(f, path)
+        root = os.path.join(tmp, "root")
+        os.mkdir(root)
+        if kind == "app":
+            # ditto keeps the bundle's symbolic links, and puts back the
+            # extended attributes `ditto -c -k --sequesterRsrc` set aside in
+            # __MACOSX; Python's zipfile keeps neither.
+            subprocess.run(["ditto", "-x", "-k", path, root], check=True, capture_output=True)
+            return read_bundle(f, root)
+        subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", root, path],
                        check=True, capture_output=True)
         try:
-            apps = sorted(n for n in os.listdir(mnt) if n.endswith(".app") and not os.path.islink(os.path.join(mnt, n)))
-            if len(apps) != 1:
-                raise ValueError(f"{f['url']} holds {len(apps)} apps at its root, not one")
-            app = os.path.join(mnt, apps[0])
-            with open(os.path.join(app, "Contents", "Info.plist"), "rb") as p:
-                info = plistlib.load(p)
-            min_os = str(info.get("LSMinimumSystemVersion", ""))
-            sparkle = "SUFeedURL" in info or os.path.isdir(os.path.join(app, "Contents", "Frameworks", "Sparkle.framework"))
-            gate = subprocess.run(["spctl", "--assess", "--type", "execute", app], capture_output=True)
-            return {
-                "app": apps[0],
-                "min_macos": int(min_os.split(".")[0]) if min_os.split(".")[0].isdigit() else None,
-                "sparkle": sparkle,
-                "notarized": gate.returncode == 0,
-            }
+            return read_bundle(f, root)
         finally:
-            subprocess.run(["hdiutil", "detach", mnt, "-force"], capture_output=True)
+            subprocess.run(["hdiutil", "detach", root, "-force"], capture_output=True)
 
 
 def main():
@@ -244,13 +273,13 @@ def main():
     for entry in tap.get("casks", []):
         path = os.path.join("Casks", entry["name"] + ".rb")
         wanted.add(path)
-        dmgs = [f for f in entry["files"] if f["os"] == "macos"]
+        files = [f for f in entry["files"] if f["os"] == "macos"]
         try:
-            for f in dmgs:
+            for f in files:
                 if f["sha256"] not in facts:
                     print(f"reading {f['url']}")
-                    facts[f["sha256"]] = read_dmg(f)
-            write(path, cask(entry, [facts[f["sha256"]] for f in dmgs]))
+                    facts[f["sha256"]] = read_app(f)
+            write(path, cask(entry, [facts[f["sha256"]] for f in files]))
         except (ValueError, OSError, subprocess.CalledProcessError, urllib.error.URLError) as e:
             print(f"{entry['name']}: {e}", file=sys.stderr)
             failed = True
@@ -264,7 +293,7 @@ def main():
                 print(f"removing {path}: the store no longer lists it")
                 os.remove(os.path.join(ROOT, path))
 
-    # Only the DMGs the tap still names are remembered.
+    # Only the files the tap still names are remembered.
     named = {f["sha256"] for e in tap.get("casks", []) for f in e["files"]}
     os.makedirs(os.path.dirname(FACTS), exist_ok=True)
     with open(FACTS, "w") as fh:
