@@ -1,9 +1,9 @@
 # Written by bin/sync.py from https://store.trustcode.me/brew/tap.json: do not edit by hand.
 cask "multix" do
-  version "0.7.0"
-  sha256 "fb2f14001384a99103027d9328a5bde7479f5ba2bb57a60c68e7f3247fe0b151"
+  version "0.7.4"
+  sha256 "a25726478a652210cd29ebf29a9026a463c5cef42621af47fce95c68c17f7595"
 
-  url "https://store.trustcode.me/brew/files/01a1dd7a-0dbd-7dde-9faa-d9c8d3b9d223/MultiX-v0.7.0-macos-arm64.dmg"
+  url "https://store.trustcode.me/brew/files/01a25309-d521-7cfb-8f85-429415c2b761/MultiX-v0.7.4-macos-arm64.dmg"
   name "MultiX"
   desc "Mouse, teclado e área de transferência entre computadores"
   homepage "https://store.trustcode.me/apps/multix"

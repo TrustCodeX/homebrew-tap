@@ -1,9 +1,9 @@
 # Written by bin/sync.py from https://store.trustcode.me/brew/tap.json: do not edit by hand.
 cask "pendown" do
-  version "0.22.0"
-  sha256 "b9398983502129e48775f8611ce738006152b039df0b2867a9d28e3262624d58"
+  version "0.22.2"
+  sha256 "0cc3ca4f2f1f8337f6c418ce01b756368e1c3e5489d2fd1245e8138f9166f9ab"
 
-  url "https://store.trustcode.me/brew/files/01a1dd79-8fc5-79e0-bae4-d511a01590dc/Pendown-0.22.0-macos-universal.dmg"
+  url "https://store.trustcode.me/brew/files/01a25318-d5be-7123-82a4-2c6340f891b0/Pendown-0.22.2-macos-universal.dmg"
   name "Pendown"
   desc "Editor de Markdown"
   homepage "https://store.trustcode.me/apps/pendown"
@@ -11,9 +11,4 @@ cask "pendown" do
   depends_on macos: :ventura
 
   app "Pendown.app"
-
-  caveats <<~EOS
-    Pendown is not notarized by Apple: the first time it opens, macOS asks to
-    allow it in System Settings, Privacy & Security, Open Anyway.
-  EOS
 end
