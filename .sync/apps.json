@@ -5,16 +5,16 @@
     "notarized": true,
     "sparkle": false
   },
-  "a1b5329ec7bd70c47733e8b9b7138e348b69f4a7a40ebe133e2f42a384834332": {
-    "app": "e-work.app",
-    "min_macos": 12,
-    "notarized": true,
-    "sparkle": true
-  },
   "baa75138db32c8c5a40475b7c3d635bd7059c26b0b4f98498bf4d5d73ec832cd": {
     "app": "MultiX.app",
     "min_macos": 13,
     "notarized": true,
     "sparkle": false
+  },
+  "faadc9cdaa96b2b0c782651bf2a5a28abac31304a2ebf2b1af49aee59e29f36a": {
+    "app": "e-work.app",
+    "min_macos": 12,
+    "notarized": true,
+    "sparkle": true
   }
 }
