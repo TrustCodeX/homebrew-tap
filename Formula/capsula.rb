@@ -2,27 +2,27 @@
 class Capsula < Formula
   desc "Publica e inspeciona os apps da loja pela linha de comando"
   homepage "https://store.trustcode.me/apps/capsula"
-  version "0.21.0"
+  version "0.21.1"
 
   on_macos do
     on_arm do
-      url "https://store.trustcode.me/brew/files/01a2a521-c42e-777f-ac54-1404e9785600/capsula-darwin-arm64"
-      sha256 "56b3c20e9ef25f5eb924d2d8fcca51b6da55220177d4e5314b34553f9a4feeaa"
+      url "https://store.trustcode.me/brew/files/01a2a57f-0f97-79bf-aa37-ad0dac2af84e/capsula-darwin-arm64"
+      sha256 "2c7d4364f7fe2c2b2359a9f4cae063fa22db480edf3020aa240241a139d8fbcc"
     end
     on_intel do
-      url "https://store.trustcode.me/brew/files/01a2a521-c0c5-7cb2-8a6d-c2cc1e480d0d/capsula-darwin-amd64"
-      sha256 "bf8e68f435447ddb8afca21ec602d91f5985a5dd0de7922e55af846da2c92ce1"
+      url "https://store.trustcode.me/brew/files/01a2a57f-07e5-7918-a8db-2bc786054bb2/capsula-darwin-amd64"
+      sha256 "b54cabee1d51942b87467f4b461a7ee937b83348b2ef55a479fdedd04810bd17"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://store.trustcode.me/brew/files/01a2a521-ce45-7a53-b86d-21a23a626580/capsula-linux-arm64"
-      sha256 "ea6ff687d1c47d69a02389216feaf2f126a272ed8d123193090ebef3481b4acb"
+      url "https://store.trustcode.me/brew/files/01a2a57f-17f4-7a5a-8a6b-30187310c887/capsula-linux-arm64"
+      sha256 "7e4edb0ac5ff6ef213de7d434c9caef1c60909f2fe9a6264bf61c7e9e1e21f7e"
     end
     on_intel do
-      url "https://store.trustcode.me/brew/files/01a2a521-c9cf-7a1e-9dab-91c682b57a87/capsula-linux-amd64"
-      sha256 "e273e2803463feba54e12dcf6787a6e665450c8f742000e87bdcce113f81ddfe"
+      url "https://store.trustcode.me/brew/files/01a2a57f-12fd-7a53-b16d-50f2cb1976ee/capsula-linux-amd64"
+      sha256 "9352ed0b64d4e4c17f607de44616b94f423ddd820c6fe3a1f1e62f56477421d4"
     end
   end
 
